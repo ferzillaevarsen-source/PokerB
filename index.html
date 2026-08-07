@@ -621,11 +621,23 @@
                                             <i class="fa-solid fa-trash text-xs"></i> Очистить
                                         </button>
                                     </div>
-                                    <div x-show="site._showHistory" class="mt-2 space-y-1 max-h-32 overflow-y-auto">
+                                    <div x-show="site._showHistory" class="mt-2 space-y-1 max-h-40 overflow-y-auto">
                                         <template x-for="(entry, ei) in [...(site.withdrawalHistory || [])].reverse()" :key="ei">
-                                            <div class="flex justify-between items-center text-xs px-2 py-1 rounded-lg bg-slate-800/40">
+                                            <div class="flex justify-between items-center text-xs px-2 py-1.5 rounded-lg bg-slate-800/40 group">
                                                 <span class="text-slate-500" x-text="formatDate(entry.date)"></span>
-                                                <span class="text-orange-400 font-semibold" x-text="formatCurrency(entry.amount, site.currency)"></span>
+                                                <div class="flex items-center gap-2">
+                                                    <span class="text-orange-400 font-semibold" x-text="formatCurrency(entry.amount, site.currency)"></span>
+                                                    <button @click="openEditWithdrawal(site, site.withdrawalHistory.length - 1 - ei)"
+                                                            class="w-5 h-5 rounded flex items-center justify-center text-blue-400/70 hover:text-blue-400 hover:bg-blue-500/20 transition-all"
+                                                            title="Исправить сумму">
+                                                        <i class="fa-solid fa-pen text-[10px]"></i>
+                                                    </button>
+                                                    <button @click="deleteWithdrawalEntry(site, site.withdrawalHistory.length - 1 - ei)"
+                                                            class="w-5 h-5 rounded flex items-center justify-center text-red-400/70 hover:text-red-400 hover:bg-red-500/20 transition-all"
+                                                            title="Удалить запись">
+                                                        <i class="fa-solid fa-xmark text-[10px]"></i>
+                                                    </button>
+                                                </div>
                                             </div>
                                         </template>
                                     </div>
@@ -1103,6 +1115,34 @@
         </div>
     </div>
 
+    <!-- Modal: Edit Withdrawal Entry -->
+    <div x-show="showEditWithdrawalModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" @click.self="closeEditWithdrawal()">
+        <div class="glass rounded-3xl p-8 max-w-md w-full animate-slide-up">
+            <h3 class="text-2xl font-bold mb-2"><i class="fa-solid fa-pen mr-2 text-blue-400"></i>Исправить вывод</h3>
+            <template x-if="editingWithdrawal">
+                <div class="space-y-4">
+                    <p class="text-sm text-slate-400" x-text="editingWithdrawal.siteName + ' · ' + formatDate(editingWithdrawal.date)"></p>
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-2">Сумма вывода</label>
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"
+                                  x-text="editingWithdrawal.currency === 'USD' ? '$' : editingWithdrawal.currency === 'EUR' ? '€' : '₽'"></span>
+                            <input type="number" x-model="editingWithdrawal.amount" @keydown.enter="saveEditedWithdrawal()" autofocus
+                                   class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-800/50 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all">
+                        </div>
+                        <p class="text-xs text-slate-500 mt-2">Баланс и итоговая сумма выводов пересчитаются автоматически</p>
+                    </div>
+                    <div class="flex gap-3 pt-2">
+                        <button @click="saveEditedWithdrawal()" class="flex-1 px-6 py-3 rounded-xl gradient-primary font-semibold hover:opacity-90 transition-opacity">
+                            <i class="fa-solid fa-check mr-2"></i>Сохранить
+                        </button>
+                        <button @click="closeEditWithdrawal()" class="flex-1 px-6 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 transition-colors">Отмена</button>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
     <!-- Modal: Save Confirmation -->
     <div x-show="showSaveConfirmModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" @click.self="showSaveConfirmModal = false">
         <div class="glass rounded-3xl p-8 max-w-md w-full animate-slide-up">
@@ -1282,8 +1322,10 @@
                 showEditModal: false,
                 showSaveConfirmModal: false,
                 showEditRoomModal: false,
+                showEditWithdrawalModal: false,
                 editingSession: null,
                 editingRoom: null,
+                editingWithdrawal: null,
                 showScrollTop: false,
                 expandedSessionDate: null,
                 statsSortBy: 'date',
@@ -1944,6 +1986,7 @@ ${xLabels}</svg>`;
                         site.withdrawalHistory.push({ date: new Date().toISOString(), amount: amt });
                         site.newWithdrawal = '';
                         this.saveToStorage();
+                        if (this.syncToken) this.pushToCloud(true);
                         this.showNotification(`Вывод ${this.formatCurrency(amt, site.currency)} добавлен, баланс уменьшен`, 'success');
                     }
                 },
@@ -1952,6 +1995,7 @@ ${xLabels}</svg>`;
                     if (!confirm(`Очистить историю выводов ${site.name}? Накопленная сумма выводов останется.`)) return;
                     site.withdrawalHistory = [];
                     this.saveToStorage();
+                    if (this.syncToken) this.pushToCloud(true);
                     this.showNotification('История выводов очищена', 'info');
                 },
 
@@ -1959,7 +2003,50 @@ ${xLabels}</svg>`;
                     if (!confirm(`Сбросить выводы ${site.name} до значения предыдущего дня (${this.formatCurrency(this.getPreviousWithdrawals(site), site.currency)})?`)) return;
                     site.totalWithdrawals = this.getPreviousWithdrawals(site);
                     this.saveToStorage();
+                    if (this.syncToken) this.pushToCloud(true);
                     this.showNotification(`Выводы ${site.name} сброшены`, 'info');
+                },
+
+                // Правка отдельной записи о выводе: пересчитывает баланс и итог автоматически
+                openEditWithdrawal(site, index) {
+                    const entry = site.withdrawalHistory[index];
+                    if (!entry) return;
+                    this.editingWithdrawal = { siteId: site.id, siteName: site.name, currency: site.currency, index, date: entry.date, amount: entry.amount };
+                    this.showEditWithdrawalModal = true;
+                },
+
+                closeEditWithdrawal() {
+                    this.showEditWithdrawalModal = false;
+                    this.editingWithdrawal = null;
+                },
+
+                saveEditedWithdrawal() {
+                    if (!this.editingWithdrawal) return;
+                    const site = this.sites.find(s => s.id === this.editingWithdrawal.siteId);
+                    const entry = site && site.withdrawalHistory[this.editingWithdrawal.index];
+                    if (!entry) { this.closeEditWithdrawal(); return; }
+                    const newAmt = parseFloat(this.editingWithdrawal.amount);
+                    if (!(newAmt > 0)) { this.showNotification('Введите сумму больше нуля', 'warning'); return; }
+                    const delta = newAmt - entry.amount;
+                    site.totalWithdrawals = Math.max(0, (parseFloat(site.totalWithdrawals) || 0) + delta);
+                    site.currentBalance   = Math.max(0, (parseFloat(site.currentBalance)   || 0) - delta);
+                    entry.amount = newAmt;
+                    this.saveToStorage();
+                    if (this.syncToken) this.pushToCloud(true);
+                    this.showNotification('Вывод исправлен, баланс и итог пересчитаны', 'success');
+                    this.closeEditWithdrawal();
+                },
+
+                deleteWithdrawalEntry(site, index) {
+                    const entry = site.withdrawalHistory[index];
+                    if (!entry) return;
+                    if (!confirm(`Удалить вывод ${this.formatCurrency(entry.amount, site.currency)} от ${this.formatDate(entry.date)}?`)) return;
+                    site.totalWithdrawals = Math.max(0, (parseFloat(site.totalWithdrawals) || 0) - entry.amount);
+                    site.currentBalance   = Math.max(0, (parseFloat(site.currentBalance)   || 0) + entry.amount);
+                    site.withdrawalHistory.splice(index, 1);
+                    this.saveToStorage();
+                    if (this.syncToken) this.pushToCloud(true);
+                    this.showNotification('Запись удалена, баланс и итог пересчитаны', 'success');
                 },
 
                 editSession(session) {

@@ -758,20 +758,23 @@
                                             </tr>
                                         </tbody>
                                     </template>
-                                    <!-- Итого -->
+                                    <!-- Итого (по видимым/отфильтрованным строкам) -->
                                     <tfoot x-show="getDailySessionsWithDelta().length > 0">
                                         <tr class="border-t-2 border-slate-600 bg-slate-800/20">
-                                            <td class="py-3 px-3 font-bold text-slate-300">Итого</td>
+                                            <td class="py-3 px-3 font-bold text-slate-300">
+                                                Итого
+                                                <span x-show="filterFrom || filterTo" class="text-xs font-normal text-slate-500">(за период)</span>
+                                            </td>
                                             <td class="py-3 px-3 text-right font-black"
-                                                :class="totalHistoryProfitRUB >= 0 ? 'text-green-400' : 'text-red-400'"
-                                                x-text="formatCurrency(totalHistoryProfitRUB, 'RUB')"></td>
+                                                :class="filteredTotals.profitRUB >= 0 ? 'text-green-400' : 'text-red-400'"
+                                                x-text="formatCurrency(filteredTotals.profitRUB, 'RUB')"></td>
                                             <td class="py-3 px-3 text-right font-black"
-                                                :class="totalHistoryProfitUSD >= 0 ? 'text-green-400' : 'text-red-400'"
-                                                x-text="formatCurrency(totalHistoryProfitUSD, 'USD')"></td>
+                                                :class="filteredTotals.profitUSD >= 0 ? 'text-green-400' : 'text-red-400'"
+                                                x-text="formatCurrency(filteredTotals.profitUSD, 'USD')"></td>
                                             <td class="py-3 px-3 text-right font-bold text-blue-400"
-                                                x-text="formatCurrency(totalHistoryWithdrawalsRUB, 'RUB')"></td>
+                                                x-text="formatCurrency(filteredTotals.wdRUB, 'RUB')"></td>
                                             <td class="py-3 px-3 text-right font-bold text-purple-400"
-                                                x-text="formatCurrency(totalHistoryWithdrawalsUSD, 'USD')"></td>
+                                                x-text="formatCurrency(filteredTotals.wdUSD, 'USD')"></td>
                                             <td></td>
                                         </tr>
                                     </tfoot>
@@ -1521,6 +1524,19 @@
                 },
                 get totalHistoryWithdrawalsUSD() {
                     return this.getDailySessionsWithDelta().reduce((s, x) => s + (x.withdrawalsUSDDelta || 0), 0);
+                },
+
+                // Итого по таблице статистики — учитывает фильтр периода (filterFrom/filterTo),
+                // в отличие от totalHistory*, которые всегда считают по всей истории
+                get filteredTotals() {
+                    const sessions = this.getSortedSessions();
+                    return sessions.reduce((acc, s) => {
+                        acc.profitRUB += s.profitRUBDelta || 0;
+                        acc.profitUSD += s.profitUSDDelta || 0;
+                        acc.wdRUB     += s.withdrawalsRUBDelta || 0;
+                        acc.wdUSD     += s.withdrawalsUSDDelta || 0;
+                        return acc;
+                    }, { profitRUB: 0, profitUSD: 0, wdRUB: 0, wdUSD: 0 });
                 },
 
                 get dashboardMetrics() {

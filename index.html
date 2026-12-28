@@ -2374,7 +2374,14 @@ ${xLabels}</svg>`;
                     } catch(e) {
                         this.syncStatus = 'error';
                         this.syncMessage = 'Ошибка: ' + e.message;
-                        this.showNotification(this.syncMessage, 'warning');
+                        if (/Bad credentials|401/i.test(e.message)) {
+                            this.syncToken = '';
+                            localStorage.removeItem('pokerSyncToken');
+                            this.showSyncModal = true;
+                            this.showNotification('Токен GitHub недействителен или отозван — введите новый (scope gist)', 'warning');
+                        } else {
+                            this.showNotification(this.syncMessage, 'warning');
+                        }
                     }
                 },
 
@@ -2394,7 +2401,14 @@ ${xLabels}</svg>`;
                     } catch(e) {
                         this.syncStatus = 'error';
                         this.syncMessage = 'Ошибка: ' + e.message;
-                        this.showNotification(this.syncMessage, 'warning');
+                        if (/Bad credentials|401/i.test(e.message)) {
+                            this.syncToken = '';
+                            localStorage.removeItem('pokerSyncToken');
+                            this.showSyncModal = true;
+                            this.showNotification('Токен GitHub недействителен или отозван — введите новый (scope gist)', 'warning');
+                        } else {
+                            this.showNotification(this.syncMessage, 'warning');
+                        }
                     }
                 },
 

@@ -998,6 +998,16 @@
             </div>
 
             <div class="space-y-4">
+                <!-- GitHub token -->
+                <div>
+                    <label class="block text-sm mb-2" style="color:var(--muted)">GitHub токен <span class="text-xs">(scope: gist; хранится только в этом браузере)</span></label>
+                    <input type="password" x-model="syncToken" @change="saveSyncSettings()"
+                           class="w-full px-4 py-3 rounded-xl border text-sm font-mono"
+                           style="background:rgba(0,0,0,0.3);border-color:var(--border)"
+                           placeholder="ghp_..."
+                           autocomplete="off">
+                </div>
+
                 <!-- Gist ID -->
                 <div>
                     <label class="block text-sm mb-2" style="color:var(--muted)">Gist ID <span class="text-xs">(заполняется автоматически при первом сохранении)</span></label>

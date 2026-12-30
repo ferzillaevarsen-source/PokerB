@@ -155,6 +155,30 @@
         [x-cloak] { display: none !important; }
         .stat-row:hover { background: rgba(212,175,55,0.05); }
     </style>
+<style>
+    .stat-compact{font-variant-numeric:tabular-nums}
+    .shead,.srow{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:13px}
+    .shead{color:#64748b;font-size:11px;font-weight:600;padding-top:2px;padding-bottom:2px}
+    .srow{border-radius:10px;cursor:pointer;min-height:34px}
+    .srow:hover{background:rgba(30,41,59,.45)}
+    .scol-d{width:52px;flex:none;color:#94a3b8}
+    .scol-p1{width:120px;flex:none;text-align:right;font-weight:700;white-space:nowrap}
+    .scol-p2{width:105px;flex:none;text-align:right;font-weight:700;white-space:nowrap}
+    .scol-w1{width:115px;flex:none;text-align:right;white-space:nowrap}
+    .scol-w2{width:95px;flex:none;text-align:right;white-space:nowrap}
+    .scol-x{margin-left:auto;color:#64748b;font-size:10px;flex:none}
+    @media(max-width:640px){
+        .shead,.srow{display:grid;grid-template-columns:52px 1fr 1fr;row-gap:2px;padding:8px 12px}
+        .shead.single,.srow.single{grid-template-columns:52px 1fr}
+        .scol-d{grid-column:1;grid-row:1;width:auto}
+        .scol-p1{grid-column:2;grid-row:1;width:auto}
+        .scol-p2{grid-column:3;grid-row:1;width:auto}
+        .scol-w1{grid-column:2;grid-row:2;width:auto;font-size:12px}
+        .scol-w2{grid-column:3;grid-row:2;width:auto;font-size:12px}
+        .single .scol-p2,.single .scol-w2{grid-column:2}
+        .scol-x{display:none}
+    }
+</style>
 </head>
 <body class="animated-bg min-h-screen pb-32"
       x-data="pokerApp()"
@@ -682,6 +706,14 @@
                                     class="px-4 py-2 rounded-xl font-semibold text-sm transition-all">
                                 <i class="fa-regular fa-calendar mr-1"></i>По дням
                             </button>
+                            <button @click="statsView = 'weeks'"
+                                    :class="statsView === 'weeks' ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
+                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all">
+                                <i class="fa-solid fa-calendar-week mr-1"></i>По неделям
+                            </button>
+                            <button x-show="statsView === 'days'" @click="statsGrouped = !statsGrouped"
+                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all bg-slate-800/50 text-slate-400 hover:bg-slate-700/50"
+                                    x-text="statsGrouped ? 'Списком' : 'По месяцам'"></button>
                             <button @click="statsView = 'months'"
                                     :class="statsView === 'months' ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
                                     class="px-4 py-2 rounded-xl font-semibold text-sm transition-all">
@@ -690,124 +722,211 @@
                         </div>
                     </div>
 
-                    <template x-if="statsView === 'days'">
-                        <div>
-                            <!-- Фильтр по датам -->
-                            <div class="flex flex-wrap items-center gap-2 mb-4 p-3 bg-slate-800/30 rounded-xl">
-                                <i class="fa-solid fa-filter text-slate-400 text-sm"></i>
-                                <span class="text-xs text-slate-400">Период:</span>
-                                <input type="date" x-model="filterFrom" :max="filterTo || new Date().toISOString().split('T')[0]"
-                                       class="px-3 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700 focus:border-blue-500 text-sm text-white transition-all">
-                                <span class="text-slate-600 text-sm">—</span>
-                                <input type="date" x-model="filterTo" :min="filterFrom" :max="new Date().toISOString().split('T')[0]"
-                                       class="px-3 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700 focus:border-blue-500 text-sm text-white transition-all">
-                                <button x-show="filterFrom || filterTo" @click="filterFrom = ''; filterTo = ''"
-                                        class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-slate-300 transition-all flex items-center gap-1">
-                                    <i class="fa-solid fa-xmark"></i> Сбросить
-                                </button>
-                                <span x-show="filterFrom || filterTo" class="text-xs text-blue-400 ml-auto"
-                                      x-text="'Показано: ' + getSortedSessions().length + ' из ' + getDailySessionsWithDelta().length"></span>
-                            </div>
-                            <div class="overflow-x-auto">
-                                <table class="w-full text-sm">
-                                    <thead>
-                                        <tr class="border-b border-slate-700">
-                                            <th @click="setSortBy('date')" class="text-left py-3 px-3 font-semibold text-slate-400 cursor-pointer hover:text-white select-none">
-                                                Дата <i :class="getSortIcon('date')" class="ml-1 text-xs"></i>
-                                            </th>
-                                            <th @click="setSortBy('profitRUB')" class="text-right py-3 px-3 font-semibold text-slate-400 cursor-pointer hover:text-white select-none">
-                                                Прибыль RUB <i :class="getSortIcon('profitRUB')" class="ml-1 text-xs"></i>
-                                            </th>
-                                            <th @click="setSortBy('profitUSD')" class="text-right py-3 px-3 font-semibold text-slate-400 cursor-pointer hover:text-white select-none">
-                                                Прибыль USD <i :class="getSortIcon('profitUSD')" class="ml-1 text-xs"></i>
-                                            </th>
-                                            <th @click="setSortBy('wdRUB')" class="text-right py-3 px-3 font-semibold text-slate-400 cursor-pointer hover:text-white select-none">
-                                                Выводы RUB <i :class="getSortIcon('wdRUB')" class="ml-1 text-xs"></i>
-                                            </th>
-                                            <th class="text-right py-3 px-3 font-semibold text-slate-400">Выводы USD</th>
-                                            <th class="text-center py-3 px-3 font-semibold text-slate-400"></th>
-                                        </tr>
-                                    </thead>
-                                    <template x-for="(session, index) in getSortedSessions()" :key="index">
-                                        <tbody>
-                                            <tr @click="toggleExpand(session.date)" class="stat-row border-b border-slate-800/50 transition-colors cursor-pointer">
-                                                <td class="py-3 px-3 font-medium">
-                                                    <span x-text="formatDate(session.date)"></span>
-                                                    <i class="fa-solid fa-chevron-down text-slate-600 text-xs ml-2 transition-transform"
-                                                       :class="expandedSessionDate && new Date(expandedSessionDate).toLocaleDateString('ru-RU') === new Date(session.date).toLocaleDateString('ru-RU') ? 'rotate-180' : ''"></i>
-                                                </td>
-                                                <td class="py-3 px-3 text-right font-bold"
-                                                    :class="session.profitRUBDelta >= 0 ? 'text-green-400' : 'text-red-400'"
-                                                    x-text="formatCurrency(session.profitRUBDelta, 'RUB')"></td>
-                                                <td class="py-3 px-3 text-right font-bold"
-                                                    :class="session.profitUSDDelta >= 0 ? 'text-green-400' : 'text-red-400'"
-                                                    x-text="formatCurrency(session.profitUSDDelta, 'USD')"></td>
-                                                <td class="py-3 px-3 text-right text-blue-400"
-                                                    x-text="session.withdrawalsRUBDelta > 0 ? formatCurrency(session.withdrawalsRUBDelta, 'RUB') : '—'"></td>
-                                                <td class="py-3 px-3 text-right text-purple-400"
-                                                    x-text="session.withdrawalsUSDDelta > 0 ? formatCurrency(session.withdrawalsUSDDelta, 'USD') : '—'"></td>
-                                                <td class="py-3 px-3 text-center" @click.stop>
-                                                    <div class="flex gap-1.5 justify-center">
-                                                        <button @click="editSession(session)"
-                                                                class="px-3 py-1.5 rounded-lg bg-blue-500/20 text-blue-400 hover:bg-blue-500 hover:text-white transition-all text-xs"
-                                                                title="Редактировать">
-                                                            <i class="fa-solid fa-pen"></i>
-                                                        </button>
-                                                        <button @click="deleteSessionByDate(session.date)"
-                                                                class="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-white transition-all text-xs"
-                                                                title="Удалить">
-                                                            <i class="fa-solid fa-trash"></i>
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                            <!-- Разворачиваемая детализация по румам -->
-                                            <tr x-show="expandedSessionDate && new Date(expandedSessionDate).toLocaleDateString('ru-RU') === new Date(session.date).toLocaleDateString('ru-RU')"
-                                                class="bg-slate-800/20 border-b border-slate-800/50">
-                                                <td colspan="6" class="px-4 py-3">
-                                                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
-                                                        <template x-for="sd in session.siteDeltas" :key="sd.id">
-                                                            <div class="flex justify-between items-center bg-slate-800/60 rounded-xl px-3 py-2 text-xs">
-                                                                <span class="text-slate-400 font-medium" x-text="sd.name"></span>
-                                                                <span class="font-bold ml-2" :class="sd.profit >= 0 ? 'text-green-400' : 'text-red-400'"
-                                                                      x-text="formatCurrency(sd.profit, sd.currency)"></span>
-                                                            </div>
-                                                        </template>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </template>
-                                    <!-- Итого (по видимым/отфильтрованным строкам) -->
-                                    <tfoot x-show="getDailySessionsWithDelta().length > 0">
-                                        <tr class="border-t-2 border-slate-600 bg-slate-800/20">
-                                            <td class="py-3 px-3 font-bold text-slate-300">
-                                                Итого
-                                                <span x-show="filterFrom || filterTo" class="text-xs font-normal text-slate-500">(за период)</span>
-                                            </td>
-                                            <td class="py-3 px-3 text-right font-black"
-                                                :class="filteredTotals.profitRUB >= 0 ? 'text-green-400' : 'text-red-400'"
-                                                x-text="formatCurrency(filteredTotals.profitRUB, 'RUB')"></td>
-                                            <td class="py-3 px-3 text-right font-black"
-                                                :class="filteredTotals.profitUSD >= 0 ? 'text-green-400' : 'text-red-400'"
-                                                x-text="formatCurrency(filteredTotals.profitUSD, 'USD')"></td>
-                                            <td class="py-3 px-3 text-right font-bold text-blue-400"
-                                                x-text="formatCurrency(filteredTotals.wdRUB, 'RUB')"></td>
-                                            <td class="py-3 px-3 text-right font-bold text-purple-400"
-                                                x-text="formatCurrency(filteredTotals.wdUSD, 'USD')"></td>
-                                            <td></td>
-                                        </tr>
-                                    </tfoot>
-                                </table>
-                            </div>
-                            <template x-if="getDailySessionsWithDelta().length === 0">
-                                <p class="text-center text-slate-400 py-8">Нет данных — сохрани первую сессию</p>
+                    <!-- Годы-вкладки + валюта -->
+                    <div class="flex flex-wrap items-center gap-2 mb-4">
+                        <div class="flex flex-wrap gap-1.5">
+                            <template x-for="y in statsYears" :key="y">
+                                <button @click="setStatsYear(y)"
+                                        :class="statsYear === y ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
+                                        class="px-4 py-2 rounded-xl font-semibold text-sm transition-all" x-text="y"></button>
                             </template>
+                            <button @click="setStatsYear('all')"
+                                    :class="statsYear === 'all' ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
+                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all">Всё время</button>
+                        </div>
+                        <div class="flex gap-1.5 ml-auto">
+                            <button @click="setStatsCurrency('rub')"
+                                    :class="statsCurrency === 'rub' ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
+                                    class="px-3 py-2 rounded-xl font-semibold text-sm transition-all">₽</button>
+                            <button @click="setStatsCurrency('usd')"
+                                    :class="statsCurrency === 'usd' ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
+                                    class="px-3 py-2 rounded-xl font-semibold text-sm transition-all">$</button>
+                            <button @click="setStatsCurrency('both')"
+                                    :class="statsCurrency === 'both' ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
+                                    class="px-3 py-2 rounded-xl font-semibold text-sm transition-all">Обе</button>
+                        </div>
+                    </div>
+
+                    <!-- Итоги периода — всегда сверху -->
+                    <div class="flex flex-wrap gap-2 mb-4" x-show="displaySessions.length > 0">
+                        <div class="px-3 py-2 rounded-xl bg-slate-800/40 border border-slate-700/50 text-xs text-slate-400" x-show="statsCurrency !== 'usd'">Прибыль ₽<b class="block text-sm stat-compact" :class="filteredTotals.profitRUB >= 0 ? 'text-green-400' : 'text-red-400'" x-text="fmtSigned(filteredTotals.profitRUB)"></b></div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-800/40 border border-slate-700/50 text-xs text-slate-400" x-show="statsCurrency !== 'rub'">Прибыль $<b class="block text-sm stat-compact" :class="filteredTotals.profitUSD >= 0 ? 'text-green-400' : 'text-red-400'" x-text="fmtSigned(filteredTotals.profitUSD)"></b></div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-800/40 border border-slate-700/50 text-xs text-slate-400" x-show="statsCurrency !== 'usd'">Выводы ₽<b class="block text-sm stat-compact text-blue-400" x-text="fmtSigned(filteredTotals.wdRUB)"></b></div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-800/40 border border-slate-700/50 text-xs text-slate-400" x-show="statsCurrency !== 'rub'">Выводы $<b class="block text-sm stat-compact text-purple-400" x-text="fmtSigned(filteredTotals.wdUSD)"></b></div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-800/40 border border-slate-700/50 text-xs text-slate-400">Дней<b class="block text-sm stat-compact" x-text="displaySessions.length"></b></div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-800/40 border border-slate-700/50 text-xs text-slate-400">Плюсовых<b class="block text-sm stat-compact text-green-400" x-text="(displaySessions.length ? Math.round(displaySessions.filter(s => s.profitRUBDelta > 0).length / displaySessions.length * 100) : 0) + '%'"></b></div>
+                    </div>
+
+                    <!-- Фильтры: быстрые периоды, даты, рум, знак -->
+                    <div class="flex flex-wrap items-center gap-2 mb-4 p-3 bg-slate-800/30 rounded-xl">
+                        <button @click="setQuickPeriod('week')" class="px-3 py-1.5 rounded-lg bg-slate-700/50 hover:bg-slate-600 text-xs text-slate-300 transition-all">Неделя</button>
+                        <button @click="setQuickPeriod('month')" class="px-3 py-1.5 rounded-lg bg-slate-700/50 hover:bg-slate-600 text-xs text-slate-300 transition-all">Месяц</button>
+                        <button @click="setQuickPeriod('quarter')" class="px-3 py-1.5 rounded-lg bg-slate-700/50 hover:bg-slate-600 text-xs text-slate-300 transition-all">Квартал</button>
+                        <button @click="setQuickPeriod('year')" class="px-3 py-1.5 rounded-lg bg-slate-700/50 hover:bg-slate-600 text-xs text-slate-300 transition-all">Год</button>
+                        <span class="text-xs text-slate-400 ml-2">Период:</span>
+                        <input type="date" x-model="filterFrom" :max="filterTo || new Date().toISOString().split('T')[0]"
+                               class="px-3 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700 focus:border-blue-500 text-sm text-white transition-all">
+                        <span class="text-slate-600 text-sm">—</span>
+                        <input type="date" x-model="filterTo" :min="filterFrom" :max="new Date().toISOString().split('T')[0]"
+                               class="px-3 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700 focus:border-blue-500 text-sm text-white transition-all">
+                        <select x-model="filterRoom" class="px-3 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700 focus:border-blue-500 text-sm text-white transition-all">
+                            <option value="">Все румы</option>
+                            <template x-for="site in sites" :key="site.id">
+                                <option :value="site.id" x-text="site.name"></option>
+                            </template>
+                        </select>
+                        <button @click="filterSign = filterSign === 'plus' ? '' : 'plus'"
+                                :class="filterSign === 'plus' ? 'bg-green-500 text-white' : 'bg-slate-700/50 text-green-400 hover:bg-slate-600'"
+                                class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all" title="Только плюсовые дни">+</button>
+                        <button @click="filterSign = filterSign === 'minus' ? '' : 'minus'"
+                                :class="filterSign === 'minus' ? 'bg-red-500 text-white' : 'bg-slate-700/50 text-red-400 hover:bg-slate-600'"
+                                class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all" title="Только минусовые дни">−</button>
+                        <button x-show="filterFrom || filterTo || filterRoom || filterSign" @click="filterFrom = ''; filterTo = ''; filterRoom = ''; filterSign = ''"
+                                class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-slate-300 transition-all flex items-center gap-1">
+                            <i class="fa-solid fa-xmark"></i> Сбросить
+                        </button>
+                        <span x-show="filterFrom || filterTo || filterRoom || filterSign" class="text-xs text-blue-400 ml-auto"
+                              x-text="'Показано: ' + displaySessions.length + ' из ' + yearSessions.length"></span>
+                    </div>
+
+                    <!-- Совсем пустая история -->
+                    <template x-if="history.length === 0">
+                        <p class="text-center text-slate-400 py-8">Нет данных — сохрани первую сессию</p>
+                    </template>
+
+                    <!-- Пустой год: чистый старт -->
+                    <template x-if="yearSessions.length === 0 && statsYear !== 'all' && history.length > 0">
+                        <div class="text-center py-12">
+                            <div class="text-5xl mb-4">🎆</div>
+                            <h3 class="text-xl font-bold mb-2" x-text="statsYear + ' — чистый старт'"></h3>
+                            <p class="text-slate-400 text-sm max-w-lg mx-auto">P&L, цели, лучший день и win rate начнутся с нуля. Балансы румов перейдут с 31.12 автоматически — деньги реальные, обнуляются только счётчики.</p>
+                            <p class="text-slate-500 text-xs mt-4">Первая сессия нового года появится здесь после «Сохранить за сегодня».</p>
                         </div>
                     </template>
 
+                    <div x-show="statsView !== 'months' && yearSessions.length > 0">
+                        <!-- Аккордеон: дни по месяцам / недели -->
+                        <div x-show="statsView === 'weeks' || statsGrouped">
+                            <div class="shead" :class="statsCurrency !== 'both' ? 'single' : ''">
+                                <span class="scol-d">Дата</span>
+                                <span class="scol-p1" x-show="statsCurrency !== 'usd'">Прибыль ₽</span>
+                                <span class="scol-p2" x-show="statsCurrency !== 'rub'">Прибыль $</span>
+                                <span class="scol-w1" x-show="statsCurrency !== 'usd'">Выводы ₽</span>
+                                <span class="scol-w2" x-show="statsCurrency !== 'rub'">Выводы $</span>
+                            </div>
+                            <template x-for="g in statsGroups" :key="g.key">
+                                <div>
+                                    <button @click="toggleMonth(g.key)"
+                                            class="w-full flex items-center gap-3 bg-slate-800/40 hover:bg-slate-800/70 border border-slate-700/50 rounded-xl px-4 py-2.5 mt-2 transition-all text-left">
+                                        <span class="font-bold text-sm capitalize" x-text="groupLabel(g.key)"></span>
+                                        <span class="text-xs text-slate-500" x-text="g.days.length + ' дн.'"></span>
+                                        <span class="ml-auto font-bold text-sm stat-compact whitespace-nowrap" x-show="statsCurrency !== 'usd'"
+                                              :class="g.totals.rub >= 0 ? 'text-green-400' : 'text-red-400'" x-text="fmtSigned(g.totals.rub) + ' ₽'"></span>
+                                        <span class="font-bold text-sm stat-compact whitespace-nowrap" x-show="statsCurrency !== 'rub'"
+                                              :class="g.totals.usd >= 0 ? 'text-green-400' : 'text-red-400'" x-text="fmtSigned(g.totals.usd) + ' $'"></span>
+                                        <i class="fa-solid fa-chevron-down text-slate-500 text-xs transition-transform" :class="isMonthOpen(g.key) ? 'rotate-180' : ''"></i>
+                                    </button>
+                                    <div x-show="isMonthOpen(g.key)">
+                                        <template x-for="s in g.days" :key="s.date">
+                                            <div>
+                                                <div class="srow" :class="statsCurrency !== 'both' ? 'single' : ''" @click="toggleExpand(s.date)">
+                                                    <span class="scol-d" x-text="fmtDay(s.date)"></span>
+                                                    <span class="scol-p1 stat-compact" x-show="statsCurrency !== 'usd'" :class="s.profitRUBDelta >= 0 ? 'text-green-400' : 'text-red-400'" x-text="fmtSigned(s.profitRUBDelta)"></span>
+                                                    <span class="scol-p2 stat-compact" x-show="statsCurrency !== 'rub'" :class="s.profitUSDDelta >= 0 ? 'text-green-400' : 'text-red-400'" x-text="fmtSigned(s.profitUSDDelta)"></span>
+                                                    <span class="scol-w1 stat-compact" x-show="statsCurrency !== 'usd'" :class="s.withdrawalsRUBDelta > 0 ? 'text-blue-400' : 'text-slate-600'" x-text="s.withdrawalsRUBDelta > 0 ? fmtSigned(s.withdrawalsRUBDelta) : '—'"></span>
+                                                    <span class="scol-w2 stat-compact" x-show="statsCurrency !== 'rub'" :class="s.withdrawalsUSDDelta > 0 ? 'text-purple-400' : 'text-slate-600'" x-text="s.withdrawalsUSDDelta > 0 ? fmtSigned(s.withdrawalsUSDDelta) : '—'"></span>
+                                                    <span class="scol-x"><i class="fa-solid fa-chevron-down transition-transform" :class="isSessionExpanded(s.date) ? 'rotate-180' : ''"></i></span>
+                                                </div>
+                                                <div x-show="isSessionExpanded(s.date)" class="px-4 pb-3 pt-1">
+                                                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
+                                                        <template x-for="sd in s.siteDeltas" :key="sd.id">
+                                                            <div class="flex justify-between items-center bg-slate-800/60 rounded-xl px-3 py-2 text-xs">
+                                                                <span class="text-slate-400 font-medium" x-text="sd.name"></span>
+                                                                <span class="font-bold ml-2 stat-compact" :class="sd.profit >= 0 ? 'text-green-400' : 'text-red-400'"
+                                                                      x-text="fmtSigned(sd.profit) + (sd.currency === 'RUB' ? ' ₽' : sd.currency === 'USD' ? ' $' : ' €')"></span>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                    <div class="flex gap-2">
+                                                        <button @click="editSession(s)" class="px-3 py-1.5 rounded-lg bg-blue-500/20 text-blue-400 hover:bg-blue-500 hover:text-white transition-all text-xs"><i class="fa-solid fa-pen mr-1"></i>Редактировать</button>
+                                                        <button @click="deleteSessionByDate(s.date)" class="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-white transition-all text-xs"><i class="fa-solid fa-trash mr-1"></i>Удалить</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Плоский компактный список с сортировкой (дни, группировка выключена) -->
+                        <div x-show="statsView === 'days' && !statsGrouped" class="overflow-x-auto">
+                            <table class="w-full text-sm stat-compact">
+                                <thead>
+                                    <tr class="border-b border-slate-700">
+                                        <th @click="setSortBy('date')" class="text-left py-2 px-3 font-semibold text-slate-400 cursor-pointer hover:text-white select-none text-xs">
+                                            Дата <i :class="getSortIcon('date')" class="ml-1 text-xs"></i>
+                                        </th>
+                                        <th x-show="statsCurrency !== 'usd'" @click="setSortBy('profitRUB')" class="text-right py-2 px-3 font-semibold text-slate-400 cursor-pointer hover:text-white select-none text-xs">
+                                            Прибыль ₽ <i :class="getSortIcon('profitRUB')" class="ml-1 text-xs"></i>
+                                        </th>
+                                        <th x-show="statsCurrency !== 'rub'" @click="setSortBy('profitUSD')" class="text-right py-2 px-3 font-semibold text-slate-400 cursor-pointer hover:text-white select-none text-xs">
+                                            Прибыль $ <i :class="getSortIcon('profitUSD')" class="ml-1 text-xs"></i>
+                                        </th>
+                                        <th x-show="statsCurrency !== 'usd'" @click="setSortBy('wdRUB')" class="text-right py-2 px-3 font-semibold text-slate-400 cursor-pointer hover:text-white select-none text-xs">
+                                            Выводы ₽ <i :class="getSortIcon('wdRUB')" class="ml-1 text-xs"></i>
+                                        </th>
+                                        <th x-show="statsCurrency !== 'rub'" class="text-right py-2 px-3 font-semibold text-slate-400 text-xs">Выводы $</th>
+                                        <th class="w-8"></th>
+                                    </tr>
+                                </thead>
+                                <template x-for="(session, index) in getSortedSessions()" :key="index">
+                                    <tbody>
+                                        <tr @click="toggleExpand(session.date)" class="stat-row border-b border-slate-800/50 transition-colors cursor-pointer">
+                                            <td class="py-1.5 px-3 font-medium text-slate-300" x-text="formatDate(session.date)"></td>
+                                            <td x-show="statsCurrency !== 'usd'" class="py-1.5 px-3 text-right font-bold" :class="session.profitRUBDelta >= 0 ? 'text-green-400' : 'text-red-400'" x-text="fmtSigned(session.profitRUBDelta)"></td>
+                                            <td x-show="statsCurrency !== 'rub'" class="py-1.5 px-3 text-right font-bold" :class="session.profitUSDDelta >= 0 ? 'text-green-400' : 'text-red-400'" x-text="fmtSigned(session.profitUSDDelta)"></td>
+                                            <td x-show="statsCurrency !== 'usd'" class="py-1.5 px-3 text-right" :class="session.withdrawalsRUBDelta > 0 ? 'text-blue-400' : 'text-slate-600'" x-text="session.withdrawalsRUBDelta > 0 ? fmtSigned(session.withdrawalsRUBDelta) : '—'"></td>
+                                            <td x-show="statsCurrency !== 'rub'" class="py-1.5 px-3 text-right" :class="session.withdrawalsUSDDelta > 0 ? 'text-purple-400' : 'text-slate-600'" x-text="session.withdrawalsUSDDelta > 0 ? fmtSigned(session.withdrawalsUSDDelta) : '—'"></td>
+                                            <td class="py-1.5 px-2 text-center text-slate-600 text-xs"><i class="fa-solid fa-chevron-down transition-transform" :class="isSessionExpanded(session.date) ? 'rotate-180' : ''"></i></td>
+                                        </tr>
+                                        <tr x-show="isSessionExpanded(session.date)" class="bg-slate-800/20 border-b border-slate-800/50">
+                                            <td colspan="6" class="px-4 py-3">
+                                                <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
+                                                    <template x-for="sd in session.siteDeltas" :key="sd.id">
+                                                        <div class="flex justify-between items-center bg-slate-800/60 rounded-xl px-3 py-2 text-xs">
+                                                            <span class="text-slate-400 font-medium" x-text="sd.name"></span>
+                                                            <span class="font-bold ml-2 stat-compact" :class="sd.profit >= 0 ? 'text-green-400' : 'text-red-400'"
+                                                                  x-text="fmtSigned(sd.profit) + (sd.currency === 'RUB' ? ' ₽' : sd.currency === 'USD' ? ' $' : ' €')"></span>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                                <div class="flex gap-2">
+                                                    <button @click="editSession(session)" class="px-3 py-1.5 rounded-lg bg-blue-500/20 text-blue-400 hover:bg-blue-500 hover:text-white transition-all text-xs"><i class="fa-solid fa-pen mr-1"></i>Редактировать</button>
+                                                    <button @click="deleteSessionByDate(session.date)" class="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-white transition-all text-xs"><i class="fa-solid fa-trash mr-1"></i>Удалить</button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </template>
+                                <tfoot x-show="displaySessions.length > 0">
+                                    <tr class="border-t-2 border-slate-600 bg-slate-800/20">
+                                        <td class="py-2 px-3 font-bold text-slate-300 text-xs">Итого</td>
+                                        <td x-show="statsCurrency !== 'usd'" class="py-2 px-3 text-right font-black" :class="filteredTotals.profitRUB >= 0 ? 'text-green-400' : 'text-red-400'" x-text="fmtSigned(filteredTotals.profitRUB)"></td>
+                                        <td x-show="statsCurrency !== 'rub'" class="py-2 px-3 text-right font-black" :class="filteredTotals.profitUSD >= 0 ? 'text-green-400' : 'text-red-400'" x-text="fmtSigned(filteredTotals.profitUSD)"></td>
+                                        <td x-show="statsCurrency !== 'usd'" class="py-2 px-3 text-right font-bold text-blue-400" x-text="fmtSigned(filteredTotals.wdRUB)"></td>
+                                        <td x-show="statsCurrency !== 'rub'" class="py-2 px-3 text-right font-bold text-purple-400" x-text="fmtSigned(filteredTotals.wdUSD)"></td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+
+                        <p x-show="displaySessions.length === 0" class="text-center text-slate-400 py-8 text-sm">Нет данных под выбранные фильтры</p>
+                    </div>
+
                     <template x-if="statsView === 'months'">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-show="yearSessions.length > 0">
                             <template x-for="(month, index) in getMonthlyStats()" :key="index">
                                 <div class="bg-slate-800/30 rounded-2xl p-5">
                                     <h3 class="text-lg font-bold capitalize mb-4" x-text="month.label"></h3>
@@ -821,7 +940,7 @@
                                 </div>
                             </template>
                             <template x-if="getMonthlyStats().length === 0">
-                                <p class="col-span-2 text-center text-slate-400 py-8">Нет данных</p>
+                                <p class="col-span-2 text-center text-slate-400 py-8" x-show="yearSessions.length > 0">Нет данных</p>
                             </template>
                         </div>
                     </template>
@@ -895,10 +1014,10 @@
                     <div class="w-9 h-9 rounded-xl bg-blue-500/20 flex items-center justify-center">
                         <i class="fa-solid fa-chart-line text-blue-400"></i>
                     </div>
-                    <p class="text-slate-400 text-sm">Общая прибыль</p>
+                    <p class="text-slate-400 text-sm" x-text="'Общая прибыль' + yearSuffix"></p>
                 </div>
-                <p class="text-3xl font-black" :class="totalHistoryProfitRUB >= 0 ? 'text-blue-400' : 'text-red-400'" x-text="formatCurrency(totalHistoryProfitRUB, 'RUB')"></p>
-                <p class="text-sm mt-1" :class="totalHistoryProfitUSD >= 0 ? 'text-slate-400' : 'text-red-400/70'" x-text="formatCurrency(totalHistoryProfitUSD, 'USD')"></p>
+                <p class="text-3xl font-black" :class="scopedProfitRUB >= 0 ? 'text-blue-400' : 'text-red-400'" x-text="formatCurrency(scopedProfitRUB, 'RUB')"></p>
+                <p class="text-sm mt-1" :class="scopedProfitUSD >= 0 ? 'text-slate-400' : 'text-red-400/70'" x-text="formatCurrency(scopedProfitUSD, 'USD')"></p>
             </div>
             <div class="glass rounded-3xl p-6 hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 relative overflow-hidden">
                 <div class="absolute top-3 right-4 text-4xl text-red-500/40 select-none font-bold">♥</div>
@@ -906,7 +1025,7 @@
                     <div class="w-9 h-9 rounded-xl bg-green-500/20 flex items-center justify-center">
                         <i class="fa-solid fa-trophy text-green-400"></i>
                     </div>
-                    <p class="text-slate-400 text-sm">Лучшая сессия</p>
+                    <p class="text-slate-400 text-sm" x-text="'Лучшая сессия' + yearSuffix"></p>
                 </div>
                 <p class="text-3xl font-black text-green-400" x-text="formatCurrency(getBestSession(), 'RUB')"></p>
                 <p class="text-sm mt-1 text-slate-500" x-text="getBestSessionDate() ? formatDate(getBestSessionDate()) : '—'"></p>
@@ -917,10 +1036,10 @@
                     <div class="w-9 h-9 rounded-xl bg-purple-500/20 flex items-center justify-center">
                         <i class="fa-solid fa-arrow-up-from-bracket text-purple-400"></i>
                     </div>
-                    <p class="text-slate-400 text-sm">Выведено</p>
+                    <p class="text-slate-400 text-sm" x-text="'Выведено' + yearSuffix"></p>
                 </div>
-                <p class="text-3xl font-black text-purple-400" x-text="formatCurrency(totalHistoryWithdrawalsRUB, 'RUB')"></p>
-                <p class="text-sm mt-1 text-slate-400" x-text="formatCurrency(totalHistoryWithdrawalsUSD, 'USD')"></p>
+                <p class="text-3xl font-black text-purple-400" x-text="formatCurrency(scopedWithdrawalsRUB, 'RUB')"></p>
+                <p class="text-sm mt-1 text-slate-400" x-text="formatCurrency(scopedWithdrawalsUSD, 'USD')"></p>
             </div>
             <div class="glass rounded-3xl p-6 hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 relative overflow-hidden">
                 <div class="absolute top-3 right-4 text-4xl text-slate-500/40 select-none font-bold">♣</div>
@@ -928,10 +1047,10 @@
                     <div class="w-9 h-9 rounded-xl bg-orange-500/20 flex items-center justify-center">
                         <i class="fa-solid fa-calendar-check text-orange-400"></i>
                     </div>
-                    <p class="text-slate-400 text-sm">Всего сессий</p>
+                    <p class="text-slate-400 text-sm" x-text="'Всего сессий' + yearSuffix"></p>
                 </div>
-                <p class="text-3xl font-black text-orange-400" x-text="history.length"></p>
-                <p class="text-sm mt-1 text-slate-400" x-text="'Win rate: ' + (history.length > 0 ? ((getDailySessionsWithDelta().filter(s => s.profitRUBDelta > 0).length / getDailySessionsWithDelta().length * 100).toFixed(0)) : 0) + '%'"></p>
+                <p class="text-3xl font-black text-orange-400" x-text="yearSessions.length"></p>
+                <p class="text-sm mt-1 text-slate-400" x-text="'Win rate: ' + scopedWinRate + '%'"></p>
             </div>
             <div class="glass rounded-3xl p-6 hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 relative overflow-hidden">
                 <div class="absolute top-3 right-4 text-3xl select-none font-bold"
@@ -950,6 +1069,7 @@
                    x-text="getCurrentStreak().count > 0 ? getCurrentStreak().count + ' ' + (getCurrentStreak().type === 'win' ? 'побед' : 'пораж.') : '—'"></p>
                 <p class="text-sm mt-1 text-slate-400"
                    x-text="getCurrentStreak().count > 1 ? (getCurrentStreak().type === 'win' ? 'Победная серия' : 'Проигрышная серия') : 'Нет серии'"></p>
+                <p class="text-xs mt-1 text-slate-500" x-text="'Рекорды' + yearSuffix + ': ' + streakStats.maxWin + ' побед · ' + streakStats.maxLoss + ' пораж.'"></p>
             </div>
         </div>
     </div>
@@ -1348,6 +1468,12 @@
                 exchangeRate: 90.50,
                 loadingRate: false,
                 statsView: 'days',
+                statsYear: String(new Date().getFullYear()),
+                statsCurrency: 'both',
+                statsGrouped: true,
+                openMonths: {},
+                filterRoom: '',
+                filterSign: '',
                 chartPeriod: 'all',
                 currentTheme: 'izumrud',
                 history: [],
@@ -1398,6 +1524,7 @@
                     this.syncToken  = localStorage.getItem('pokerSyncToken') || '';
                     this.syncGistId = localStorage.getItem('pokerSyncGistId') || '937b54e82f9eb81715792eef76e06c85';
                     this.lastSyncTime = localStorage.getItem('pokerSyncTime') || '';
+                    this.statsCurrency = localStorage.getItem('pokerStatsCurrency') || 'both';
                     const saved = localStorage.getItem('pokerBankrollData');
                     if (saved) {
                         try {
@@ -1599,31 +1726,31 @@
                 },
 
                 get dashboardMetrics() {
-                    const sessions = this.getDailySessionsWithDelta();
+                    const sessions = this.yearSessions;
                     const winDays  = sessions.filter(s => s.profitRUBDelta > 0).length;
                     const total    = sessions.length;
                     const winRate  = total > 0 ? ((winDays / total) * 100).toFixed(0) : 0;
                     return [
                         {
-                            label: 'Общий P&L',
-                            value: this.formatCurrency(this.totalHistoryProfitRUB, 'RUB'),
-                            subtitle: this.formatCurrency(this.totalHistoryProfitUSD, 'USD'),
+                            label: 'Общий P&L' + this.yearSuffix,
+                            value: this.formatCurrency(this.scopedProfitRUB, 'RUB'),
+                            subtitle: this.formatCurrency(this.scopedProfitUSD, 'USD'),
                             icon: 'fa-solid fa-sack-dollar',
                             color: 'bg-gradient-to-br from-green-400 to-emerald-600',
-                            valueColor: this.totalHistoryProfitRUB >= 0 ? 'text-green-400' : 'text-red-400',
+                            valueColor: this.scopedProfitRUB >= 0 ? 'text-green-400' : 'text-red-400',
                             badge: ''
                         },
                         {
-                            label: 'Всего выведено',
-                            value: this.formatCurrency(this.totalHistoryWithdrawalsRUB, 'RUB'),
-                            subtitle: this.formatCurrency(this.totalHistoryWithdrawalsUSD, 'USD'),
+                            label: 'Всего выведено' + this.yearSuffix,
+                            value: this.formatCurrency(this.scopedWithdrawalsRUB, 'RUB'),
+                            subtitle: this.formatCurrency(this.scopedWithdrawalsUSD, 'USD'),
                             icon: 'fa-solid fa-money-bill-transfer',
                             color: 'bg-gradient-to-br from-blue-400 to-cyan-600',
                             valueColor: 'text-blue-400',
                             badge: ''
                         },
                         {
-                            label: 'Лучший день',
+                            label: 'Лучший день' + this.yearSuffix,
                             value: this.formatCurrency(this.getBestSession(), 'RUB'),
                             subtitle: this.formatDate(this.getBestSessionDate()),
                             icon: 'fa-solid fa-trophy',
@@ -1632,8 +1759,8 @@
                             badge: ''
                         },
                         {
-                            label: 'Всего сессий',
-                            value: this.history.length,
+                            label: 'Всего сессий' + this.yearSuffix,
+                            value: sessions.length,
                             subtitle: `Win rate: ${winRate}% · Avg: ${this.formatCurrency(this.getAvgDailyProfit(), 'RUB')}`,
                             icon: 'fa-solid fa-calendar-check',
                             color: 'bg-gradient-to-br from-orange-400 to-red-600',
@@ -1796,12 +1923,12 @@ ${xLabels}</svg>`;
                 dragEnd() { this.draggedIndex = this.dragOverIndex = null; },
 
                 getBestSession() {
-                    const sessions = this.getDailySessionsWithDelta();
+                    const sessions = this.yearSessions;
                     if (!sessions.length) return 0;
                     return Math.max(...sessions.map(s => s.profitRUBDelta || 0));
                 },
                 getBestSessionDate() {
-                    const sessions = this.getDailySessionsWithDelta();
+                    const sessions = this.yearSessions;
                     if (!sessions.length) return null;
                     return sessions.reduce((m, s) => (s.profitRUBDelta || 0) > (m.profitRUBDelta || 0) ? s : m).date;
                 },
@@ -1819,7 +1946,7 @@ ${xLabels}</svg>`;
                 },
 
                 getAvgDailyProfit() {
-                    const sessions = this.getDailySessionsWithDelta();
+                    const sessions = this.yearSessions;
                     if (!sessions.length) return 0;
                     return sessions.reduce((acc, s) => acc + s.profitRUBDelta, 0) / sessions.length;
                 },
@@ -1859,10 +1986,134 @@ ${xLabels}</svg>`;
                     this.editingRoom = null;
                 },
 
-                getSortedSessions() {
-                    let sessions = [...this.getDailySessionsWithDelta()];
+                // ——— Годы-вкладки: год = фильтр отображения, дельты считаются по всей истории ———
+                get statsYears() {
+                    const ys = new Set(this.getDailySessionsWithDelta().map(s => String(new Date(s.date).getFullYear())));
+                    ys.add(String(new Date().getFullYear()));
+                    ys.add(String(new Date().getFullYear() + 1));
+                    return [...ys].sort().reverse();
+                },
+                get yearSessions() {
+                    const all = this.getDailySessionsWithDelta();
+                    if (this.statsYear === 'all') return all;
+                    return all.filter(s => String(new Date(s.date).getFullYear()) === this.statsYear);
+                },
+                get yearSuffix() { return this.statsYear === 'all' ? '' : ' · ' + this.statsYear; },
+                setStatsYear(y) {
+                    this.statsYear = y;
+                    this.openMonths = {};
+                    this.expandedSessionDate = null;
+                },
+                setStatsCurrency(c) {
+                    this.statsCurrency = c;
+                    try { localStorage.setItem('pokerStatsCurrency', c); } catch(e) {}
+                },
+                setQuickPeriod(p) {
+                    const now = new Date();
+                    const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                    if (p === 'week')    { const f = new Date(now); f.setDate(now.getDate() - 6); this.filterFrom = iso(f); this.filterTo = iso(now); }
+                    if (p === 'month')   { this.filterFrom = iso(new Date(now.getFullYear(), now.getMonth(), 1)); this.filterTo = iso(now); }
+                    if (p === 'quarter') { this.filterFrom = iso(new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1)); this.filterTo = iso(now); }
+                    if (p === 'year')    { this.filterFrom = iso(new Date(now.getFullYear(), 0, 1)); this.filterTo = iso(now); }
+                },
+                // Год + период + рум + знак; при выборе рума значения строки = дельты этого рума
+                get displaySessions() {
+                    let sessions = this.yearSessions;
                     if (this.filterFrom) { const d = new Date(this.filterFrom + 'T00:00:00'); sessions = sessions.filter(s => new Date(s.date) >= d); }
                     if (this.filterTo)   { const d = new Date(this.filterTo   + 'T23:59:59'); sessions = sessions.filter(s => new Date(s.date) <= d); }
+                    if (this.filterRoom) {
+                        sessions = sessions.map(s => {
+                            const sd = s.siteDeltas.find(d => String(d.id) === String(this.filterRoom));
+                            if (!sd) return null;
+                            let rub, usd, wr, wu;
+                            if (sd.currency === 'RUB')      { rub = sd.profit; usd = sd.profit / this.exchangeRate; wr = sd.withdrawal; wu = sd.withdrawal / this.exchangeRate; }
+                            else if (sd.currency === 'USD') { usd = sd.profit; rub = sd.profit * this.exchangeRate; wu = sd.withdrawal; wr = sd.withdrawal * this.exchangeRate; }
+                            else                            { usd = sd.profit * this.eurRate; rub = usd * this.exchangeRate; wu = sd.withdrawal * this.eurRate; wr = wu * this.exchangeRate; }
+                            return { ...s, profitRUBDelta: rub, profitUSDDelta: usd, withdrawalsRUBDelta: wr, withdrawalsUSDDelta: wu };
+                        }).filter(Boolean);
+                    }
+                    if (this.filterSign === 'plus')  sessions = sessions.filter(s => s.profitRUBDelta > 0);
+                    if (this.filterSign === 'minus') sessions = sessions.filter(s => s.profitRUBDelta < 0);
+                    return sessions;
+                },
+                monthKeyOf(dateStr) {
+                    const d = new Date(dateStr);
+                    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+                },
+                weekKeyOf(dateStr) {
+                    const d = new Date(dateStr);
+                    const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+                    return mon.getFullYear() + '-' + String(mon.getMonth() + 1).padStart(2, '0') + '-' + String(mon.getDate()).padStart(2, '0');
+                },
+                get statsGroups() {
+                    const keyFn = this.statsView === 'weeks' ? d => this.weekKeyOf(d) : d => this.monthKeyOf(d);
+                    const map = new Map();
+                    this.displaySessions.forEach(s => {
+                        const k = keyFn(s.date);
+                        if (!map.has(k)) map.set(k, []);
+                        map.get(k).push(s);
+                    });
+                    const groups = [...map.entries()].map(([key, days]) => {
+                        const t = days.reduce((a, s) => {
+                            a.rub += s.profitRUBDelta || 0; a.usd += s.profitUSDDelta || 0;
+                            a.wr += s.withdrawalsRUBDelta || 0; a.wu += s.withdrawalsUSDDelta || 0;
+                            return a;
+                        }, { rub: 0, usd: 0, wr: 0, wu: 0 });
+                        return { key, days: days.sort((a, b) => new Date(b.date) - new Date(a.date)), totals: t };
+                    });
+                    return groups.reverse();
+                },
+                get lastGroupKey() {
+                    const s = this.displaySessions;
+                    if (!s.length) return '';
+                    const last = s[s.length - 1].date;
+                    return this.statsView === 'weeks' ? this.weekKeyOf(last) : this.monthKeyOf(last);
+                },
+                isMonthOpen(key) { return this.openMonths[key] !== undefined ? this.openMonths[key] : key === this.lastGroupKey; },
+                toggleMonth(key) { this.openMonths[key] = !this.isMonthOpen(key); },
+                groupLabel(key) {
+                    const MONTHS = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+                    const SHORT = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+                    if (this.statsView === 'weeks') {
+                        const mon = new Date(key + 'T00:00:00');
+                        const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+                        if (mon.getMonth() === sun.getMonth()) return mon.getDate() + '–' + sun.getDate() + ' ' + SHORT[mon.getMonth()] + ' ' + mon.getFullYear();
+                        return mon.getDate() + ' ' + SHORT[mon.getMonth()] + ' – ' + sun.getDate() + ' ' + SHORT[sun.getMonth()] + ' ' + sun.getFullYear();
+                    }
+                    return MONTHS[Number(key.slice(5, 7)) - 1] + ' ' + key.slice(0, 4);
+                },
+                isSessionExpanded(dateStr) {
+                    if (!this.expandedSessionDate) return false;
+                    return new Date(this.expandedSessionDate).toLocaleDateString('ru-RU') === new Date(dateStr).toLocaleDateString('ru-RU');
+                },
+                fmtDay(dateStr) { const d = new Date(dateStr); return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0'); },
+                fmtSigned(val) {
+                    const n = parseFloat(val) || 0;
+                    const s = Math.abs(n).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    return n > 0 ? '+' + s : n < 0 ? '−' + s : s;
+                },
+                // Сводные карточки — в рамках выбранного года
+                get scopedProfitRUB() { return this.yearSessions.reduce((s, x) => s + (x.profitRUBDelta || 0), 0); },
+                get scopedProfitUSD() { return this.yearSessions.reduce((s, x) => s + (x.profitUSDDelta || 0), 0); },
+                get scopedWithdrawalsRUB() { return this.yearSessions.reduce((s, x) => s + (x.withdrawalsRUBDelta || 0), 0); },
+                get scopedWithdrawalsUSD() { return this.yearSessions.reduce((s, x) => s + (x.withdrawalsUSDDelta || 0), 0); },
+                get scopedWinRate() {
+                    const s = this.yearSessions;
+                    return s.length ? Math.round(s.filter(x => x.profitRUBDelta > 0).length / s.length * 100) : 0;
+                },
+                get streakStats() {
+                    let maxWin = 0, maxLoss = 0, cur = 0, curType = null;
+                    this.yearSessions.forEach(s => {
+                        const t = s.profitRUBDelta > 0 ? 'win' : s.profitRUBDelta < 0 ? 'loss' : null;
+                        if (t && t === curType) cur++; else { curType = t; cur = t ? 1 : 0; }
+                        if (t === 'win')  maxWin  = Math.max(maxWin, cur);
+                        if (t === 'loss') maxLoss = Math.max(maxLoss, cur);
+                    });
+                    return { maxWin, maxLoss };
+                },
+
+                getSortedSessions() {
+                    let sessions = [...this.displaySessions];
                     sessions.sort((a, b) => {
                         let va, vb;
                         if      (this.statsSortBy === 'date')       { va = new Date(a.date); vb = new Date(b.date); }
@@ -1957,7 +2208,7 @@ ${xLabels}</svg>`;
 
                 getMonthlyStats() {
                     const grouped = {};
-                    this.getDailySessionsWithDelta().forEach(s => {
+                    this.displaySessions.forEach(s => {
                         const d   = new Date(s.date);
                         const key = `${d.getFullYear()}-${d.getMonth()}`;
                         const label = d.toLocaleString('ru-RU', { month: 'long', year: 'numeric' });

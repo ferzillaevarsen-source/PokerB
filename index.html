@@ -693,30 +693,30 @@
 
                 <!-- Statistics -->
                 <div class="glass rounded-3xl p-8">
-                    <div class="flex items-center justify-between mb-6">
+                    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
                         <div class="flex items-center gap-4">
                             <div class="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center">
                                 <i class="fa-solid fa-chart-line text-white text-xl"></i>
                             </div>
                             <h2 class="text-2xl font-bold">Статистика</h2>
                         </div>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
                             <button @click="statsView = 'days'"
                                     :class="statsView === 'days' ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
-                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all">
+                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all whitespace-nowrap">
                                 <i class="fa-regular fa-calendar mr-1"></i>По дням
                             </button>
                             <button @click="statsView = 'weeks'"
                                     :class="statsView === 'weeks' ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
-                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all">
+                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all whitespace-nowrap">
                                 <i class="fa-solid fa-calendar-week mr-1"></i>По неделям
                             </button>
                             <button x-show="statsView === 'days'" @click="statsGrouped = !statsGrouped"
-                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all bg-slate-800/50 text-slate-400 hover:bg-slate-700/50"
+                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all whitespace-nowrap bg-slate-800/50 text-slate-400 hover:bg-slate-700/50"
                                     x-text="statsGrouped ? 'Списком' : 'По месяцам'"></button>
                             <button @click="statsView = 'months'"
                                     :class="statsView === 'months' ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
-                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all">
+                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all whitespace-nowrap">
                                 <i class="fa-regular fa-calendar-check mr-1"></i>По месяцам
                             </button>
                         </div>
@@ -728,11 +728,11 @@
                             <template x-for="y in statsYears" :key="y">
                                 <button @click="setStatsYear(y)"
                                         :class="statsYear === y ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
-                                        class="px-4 py-2 rounded-xl font-semibold text-sm transition-all" x-text="y"></button>
+                                        class="px-4 py-2 rounded-xl font-semibold text-sm transition-all whitespace-nowrap" x-text="y"></button>
                             </template>
                             <button @click="setStatsYear('all')"
                                     :class="statsYear === 'all' ? 'gradient-primary text-white' : 'bg-slate-800/50 text-slate-400 hover:bg-slate-700/50'"
-                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all">Всё время</button>
+                                    class="px-4 py-2 rounded-xl font-semibold text-sm transition-all whitespace-nowrap">Всё время</button>
                         </div>
                         <div class="flex gap-1.5 ml-auto">
                             <button @click="setStatsCurrency('rub')"
